@@ -1,7 +1,7 @@
 {
   "name": "agent-team",
-  "version": "0.3.20",
-  "description": "Autonomous ship pipeline: planner → implementer → reviewer → tester before human touch.",
+  "version": "1.0.0",
+  "description": "General-purpose skills and agents: take a ticket to a PR, clarify Jira tickets, design a product, review and clean up code, and remember project facts.",
   "author": {
     "name": "ibrohim syarif"
   }

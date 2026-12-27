@@ -1,11 +1,44 @@
 # agent-team
 
-Autonomous ship pipeline for Claude Code. Takes a Jira key or free-text task description and runs it through a five-agent pipeline — clarify, plan, implement, review, test — before handing off to human review.
+General-purpose skills and agents for Claude Code: take a ticket to a PR, clarify Jira tickets, design a product, review and clean up code, and remember project facts. Works in any repo.
 
-## Pipeline
+## Skills
+
+Names start with their group. Type `/agent-team:` in Claude Code to see them all.
+
+| Skill | What it does |
+|---|---|
+| **dev** | |
+| `dev-ship` | Hands-off: subagents clarify, plan, implement, review and test on a branch |
+| `dev-ticket` | Together with you: ticket → confirmed plan → code → PR |
+| `dev-commit` | Rules for branch names, commit messages and PR descriptions |
+| `dev-prod-risk` | Worst-case risks and a checklist before a production activity |
+| **jira** | |
+| `jira-clarify` | Asks scope questions, then writes the implementation detail |
+| `jira-create-task` | Creates a task or rewrites its description |
+| **product** | |
+| `product-design` | App idea → PRD and UX doc |
+| `product-tech-spec` | PRD and UX doc → technical spec |
+| `product-ui-spec` | UX doc → full page content per screen |
+| `product-backlog` | PRD, UX doc and tech spec → epics and stories |
+| `product-android-homepage` | Landing page with a direct APK download, on Cloudflare |
+| **code** | |
+| `code-endpoint-diagram` | PlantUML sequence diagram for one endpoint |
+| `code-remove-dead-go` | Proves Go code is unused, then removes it |
+| `code-review-side-effects` | Reviews changes that create resources in another service |
+| `code-wiremock-setup` | WireMock stubs to run a service locally with mocked upstreams |
+| **write** | |
+| `write-ste` | Rewrites text in Simplified Technical English |
+| **no group** | |
+| `bro` | Restates the last message in plain language |
+| `memory` | Saves and recalls project facts |
+
+Commands below are shortened. The full name has the plugin prefix, e.g. `/agent-team:dev-ship`. Plain `/ship` is a different, built-in Claude Code command.
+
+## `dev-ship` pipeline
 
 ```
-/ship <jira key or task description>
+/dev-ship <jira key or task description>
        │
        ▼
   [clarifier]     shallow codebase scan, confirms scope or asks one question
@@ -24,7 +57,7 @@ Autonomous ship pipeline for Claude Code. Takes a Jira key or free-text task des
   [implementer]   fixes blockers from reviewer feedback
        │
        ▼
-  [tester]        runs go vet + go test -race + golangci-lint
+  [tester]        runs the repo's own test + lint commands
        │
        ▼
   branch ready for human review
@@ -32,44 +65,74 @@ Autonomous ship pipeline for Claude Code. Takes a Jira key or free-text task des
 
 Each stage gates the next. A Blocker or test failure stops the pipeline and preserves the branch for manual pickup. Reviewer blockers trigger one automatic retry before stopping.
 
+## Memory setup
+
+The `agent-memory` MCP server (declared in `.mcp.json`) needs its vault directory to exist before it starts. One time:
+
+```bash
+mkdir -p ~/agent-memory/{services,flows,rules,global}
+```
+
+Restart Claude Code afterwards so the server boots. Service subfolders are created as facts arrive.
+
+## Memory
+
+Project and domain knowledge persists in an Obsidian vault at `~/agent-memory`. No slash command — plain language triggers it.
+
+Save:
+
+```
+remember that payment vendor callbacks retry 3x then stop
+don't forget the ledger only posts after settlement
+```
+
+Recall:
+
+```
+what do I know about vendor callbacks
+did we decide anything about ledger posting
+```
+
+Facts are filed by subject: `services/<repo-name>/` for anything one service, app or repo owns, plus `flows/`, `rules/`, and `global/`. A new fact that contradicts a stored one replaces it and leaves a `**Superseded:**` line behind.
+
 ## Recommended workflow
 
 ```
-/jira-clarify ANN-1234        ← clarifies scope, writes impl detail to Jira
-/ship ANN-1234                ← fetches enriched Jira description, ships it
+/jira-clarify ABC-123        ← clarifies scope, writes impl detail to Jira
+/dev-ship ABC-123            ← fetches enriched Jira description, ships it
 ```
 
 Or with plain text:
 
 ```
-/ship fix payment retry logic for DANA wallets
+/dev-ship fix payment retry logic for refunds
 ```
 
-## Skills
+## Main skills in detail
 
-### `/ship` — full pipeline
+### `/dev-ship` — full pipeline
 
 Accepts a Jira key or free-text description:
 
 ```
-/ship ANN-1234
-/ship fix payment retry logic for DANA
+/dev-ship ABC-123
+/dev-ship fix payment retry logic
 ```
 
-**Jira mode** (`ANN-1234`): fetches ticket description as task context. If you ran `/jira-clarify` first and updated the Jira description, that impl detail is passed directly to the planner — no redundant exploration.
+**Jira mode** (`ABC-123`): fetches ticket description as task context. If you ran `/jira-clarify` first and updated the Jira description, that impl detail is passed directly to the planner — no redundant exploration.
 
 **Text mode**: clarifier does a shallow codebase scan and may ask one scoped question before proceeding.
 
-Branch type is inferred from task keywords (`fix/`, `refactor/`, `test/`, `chore/`, `feat/`).
+Branch names follow `dev-commit`: `<type>/<ticket>_<short-desc>`. The type is inferred from task keywords (`fix`, `refactor`, `test`, `chore`, default `feat`).
 
 Success output:
 
 ```
-Branch: fix/ann-1234
+Branch: fix/ABC-123_payment_retry
 
 [clarifier]   ✓ CLEAR
-[planner]     ✓ Plan written → docs/superpowers/plans/2026-06-10-ann-1234.md
-[implementer] ✓ 3 commits on fix/ann-1234
+[planner]     ✓ Plan written → docs/superpowers/plans/2026-06-10-ABC-123_payment_retry.md
+[implementer] ✓ 3 commits on fix/ABC-123_payment_retry
 [reviewer]    ✓ No blockers. 1 nit(s)
 [tester]      ✓ PASS
 
@@ -91,13 +154,13 @@ With review retry:
 ### `/jira-clarify` — Jira ticket breakdown
 
 ```
-/jira-clarify ANN-4033
-/jira-clarify https://amartha.atlassian.net/browse/ANN-4033
+/jira-clarify ABC-123
+/jira-clarify https://<site>.atlassian.net/browse/ABC-123
 ```
 
-Two-stage pipeline:
+Fetches the ticket with whatever Jira tools the session has, then runs two stages:
 
-**Stage 1 — clarifier:** fetches ticket, shallow codebase scan, asks targeted questions about deliverable, done criteria, input/trigger, scale, and side effects.
+**Stage 1 — clarifier:** shallow codebase scan, asks targeted questions about deliverable, done criteria, input/trigger, scale, and side effects.
 
 **Stage 2 — breakdown:** deep codebase exploration with confirmed scope, identifies reuse candidates and integration points, writes concise implementation detail:
 
@@ -115,7 +178,7 @@ Two-stage pipeline:
 - internal/handler/payment.go:42 — existing retry wrapper
 ```
 
-Offers to update the Jira description with the result. Once updated, `/ship ANN-4033` picks it up directly.
+Offers to update the Jira description with the result. Once updated, `/dev-ship ABC-123` picks it up directly.
 
 ### `/product-design` — product design pipeline
 
@@ -123,32 +186,25 @@ Offers to update the Jira description with the result. Once updated, `/ship ANN-
 /product-design cashier app for small warung
 ```
 
-Conversational PM → UX pipeline. Produces:
+Asks questions as a product manager, then as a UX designer. Produces:
 - `<app-name>-prd.md` — Product Requirements Document
 - `<app-name>-ux.md` — UX Design Document
 
-### Individual agents
-
-| Skill | Usage | What it does |
-|-------|-------|--------------|
-| `/plan` | `/plan <task>` | Explores codebase, writes plan to `docs/superpowers/plans/` |
-| `/implement` | `/implement [plan path]` | Executes plan tasks, commits each chunk |
-| `/review` | `/review [branch]` | Diffs branch vs base branch, emits Blocker/Nit findings |
-| `/test` | `/test` | Runs `go vet`, `go test -race -short`, `golangci-lint` |
+Then run `/product-tech-spec`, `/product-ui-spec` and `/product-backlog` in the same folder. Each one picks up the files written before it.
 
 ## Agents
 
+Named after the skill that uses them. The other skills run in the main session.
+
 | Agent | Model | Role |
 |-------|-------|------|
-| clarifier | sonnet | Shallow scan to confirm scope or ask one targeted question |
-| planner | sonnet | Explores codebase, writes bite-sized plan with actual code |
-| implementer | sonnet | Executes plan step-by-step, commits each task; fixes reviewer blockers on retry |
-| reviewer | sonnet | Diffs branch vs base, flags Blockers (correctness, security, idempotency, timeouts, inconsistent state) and Nits |
-| tester | haiku | Runs `go vet`, `go test -race -short -timeout 120s`, `golangci-lint` |
-| jira-clarifier | sonnet | Fetches Jira ticket, shallow scan, asks clarification questions |
-| jira-breakdown | sonnet | Deep codebase exploration, writes implementation detail |
-| product-manager | sonnet | Conversational PM → PRD |
-| ux-designer | sonnet | Reads PRD, conversational UX → UX doc |
+| `dev-ship-clarifier` | sonnet | Shallow scan to confirm scope or ask one targeted question |
+| `dev-ship-planner` | sonnet | Explores codebase, writes a bite-sized plan in plain steps, no code |
+| `dev-ship-implementer` | sonnet | Executes plan step-by-step, commits each task; fixes reviewer blockers on retry |
+| `dev-ship-reviewer` | sonnet | Diffs branch vs base, flags Blockers (correctness, security, idempotency, timeouts, inconsistent state) and Nits |
+| `dev-ship-tester` | haiku | Runs the repo's own test and lint commands; reports SKIPPED when there are none |
+| `jira-clarify-scope` | sonnet | Reads ticket content, shallow scan, asks clarification questions |
+| `jira-clarify-breakdown` | sonnet | Deep codebase exploration, writes implementation detail |
 
 ## Installation
 
@@ -168,6 +224,6 @@ git clone https://github.com/ibrohhm/agent-team
 ## Requirements
 
 - Claude Code with plugin support
-- Atlassian MCP (for `/jira-clarify` and `/ship ANN-XXXX`)
-- Go toolchain (for tester agent)
-- `golangci-lint` (optional — only runs if `.golangci.yml` exists)
+- Any Jira tool, e.g. Atlassian MCP (for `/jira-clarify` and `/dev-ship ABC-123`)
+- The repo's own toolchain (for tester agent)
+- Node.js with `npx` (for the `agent-memory` MCP server)

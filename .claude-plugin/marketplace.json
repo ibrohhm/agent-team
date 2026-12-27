@@ -1,14 +1,14 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "agent-team",
-  "description": "Autonomous ship pipeline — planner → implementer → reviewer → tester.",
+  "description": "General-purpose skills and agents: take a ticket to a PR, clarify Jira tickets, design a product, review and clean up code, and remember project facts.",
   "owner": {
     "name": "ibrohim syarif"
   },
   "plugins": [
     {
       "name": "agent-team",
-      "description": "Orchestrates planner → implementer → reviewer → tester pipeline from a free-text task description.",
+      "description": "General-purpose skills and agents: take a ticket to a PR, clarify Jira tickets, design a product, review and clean up code, and remember project facts.",
       "category": "productivity",
       "source": "./"
     }

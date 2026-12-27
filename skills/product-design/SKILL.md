@@ -1,11 +1,13 @@
 ---
 name: product-design
-description: Two-agent pipeline for product design. Runs product-manager agent (conversational PRD) then ux-designer agent (conversational UX doc), with a review phase after each. Generates <app-name>-prd.md and <app-name>-ux.md in the current working directory. Triggers on "/product-design <app idea>".
+description: Two-stage product design. Asks questions and writes a PRD, then asks questions and writes a UX design doc, with a review phase after each. Generates <app-name>-prd.md and <app-name>-ux.md in the current working directory. Triggers on "/product-design <app idea>".
 ---
 
 # /product-design
 
 Two-stage pipeline: PM first → UX second. Both conversational. Both reviewed after writing.
+
+**Voice for both stages:** no engineering. Never ask about or write about technology, frameworks, APIs, databases, hosting or implementation. As PM, cover users, goals, features and business rules. As UX designer, describe what users see, what they do, and how the product responds.
 
 ## Steps
 
@@ -22,13 +24,14 @@ Run `pwd`. Set `CWD`, `PRD_PATH` = `<CWD>/<APP_NAME>-prd.md`, `UX_PATH` = `<CWD>
 
 ### 2. PM — Generate questions
 
-Dispatch subagent `agent-team:product-manager`:
-```
-APP_IDEA: <ARGUMENTS>
-OUTPUT_PATH: <PRD_PATH>
-```
-
-On `FAIL:` — print reason and stop. Extract questions from `QUESTIONS:`.
+From the app idea and anything already said in this conversation, prepare clarifying questions. Skip what the user already answered. Cover:
+- Who uses it — roles, types of users, how many at once
+- Problem being solved — what pain this replaces or fixes
+- Must-have features — core things without which the app fails
+- Nice-to-have features — useful but not blocking
+- Success metrics — what "working well" looks like for users
+- Business constraints — regulations, existing tools, non-negotiables
+- Edge cases in business rules — what happens when things go wrong
 
 ---
 
@@ -38,20 +41,44 @@ Ask each question one at a time. Wait for answer before asking next.
 
 On `stop` or `done` → print `[product-design] PM phase stopped. No PRD written.` and stop.
 
-Build `PM_CONTEXT` as Q/A pairs.
-
 ---
 
 ### 4. PM — Write PRD
 
-Dispatch subagent `agent-team:product-manager`:
-```
-APP_IDEA: <ARGUMENTS>
-OUTPUT_PATH: <PRD_PATH>
-CONTEXT: <PM_CONTEXT>
+Write the PRD to `PRD_PATH` from the app idea and the answers, using this structure:
+
+```markdown
+# <App Title>
+
+## Overview
+<2-3 sentences: what the app does, who it's for>
+
+## Problem Statement
+<what problem this solves>
+
+## Target Users
+### <Role Name>
+<brief description and context>
+
+## Goals & Success Metrics
+- <measurable goal or success indicator>
+
+## Features
+### Must Have
+- <feature name>: <one-line description>
+
+### Nice to Have
+- <feature name>: <one-line description>
+
+## User Stories
+### <Role>
+- As a <role>, I want to <action> so that <benefit>
+
+## Business Rules & Constraints
+- <rule, constraint, or edge case>
 ```
 
-On `FAIL:` — print reason and stop. On `PRD_WRITTEN:` → print `[product-design] ✓ PRD written to <path>`.
+Print `[product-design] ✓ PRD written to <path>`.
 
 ---
 
@@ -104,21 +131,11 @@ Accept, reject, or different approach?
 
 On `stop` or `done` — skip remaining and proceed to step 8.
 
-Build `PRD_REVIEW_CONTEXT` as: Finding / Decision / Change entries.
-
 ---
 
 ### 8. Apply confirmed PRD changes
 
-If any CONFIRM items accepted or given alternatives, dispatch subagent `agent-team:product-manager`:
-```
-APP_IDEA: <ARGUMENTS>
-OUTPUT_PATH: <PRD_PATH>
-CONTEXT: <PM_CONTEXT>
-REVIEW_CONTEXT: <PRD_REVIEW_CONTEXT>
-```
-
-On `FAIL:` → print reason and stop. On `PRD_WRITTEN:` → print `[product-design] ✓ PRD updated to <path>`.
+Edit `PRD_PATH` for each finding the user accepted or gave an alternative for. Skip rejected ones. Do not touch unrelated sections. If anything changed, print `[product-design] ✓ PRD updated to <path>`.
 
 ---
 
@@ -140,13 +157,13 @@ Stop.
 
 ### 10. UX — Generate questions
 
-Dispatch subagent `agent-team:ux-designer`:
-```
-PRD_PATH: <PRD_PATH>
-OUTPUT_PATH: <UX_PATH>
-```
-
-On `FAIL:` — print reason and stop. Extract questions from `QUESTIONS:`.
+Read `PRD_PATH`, then prepare clarifying questions. Skip what the PRD or the user already answered. Cover:
+- Platform — mobile app, web browser, tablet, kiosk, or combination
+- Primary device & screen size — phone, tablet, laptop, wall-mounted
+- User tech-literacy — comfortable with tech or need simple/familiar patterns
+- Most frequent tasks — what users do 80% of the time
+- Reference apps — apps users already know and feel comfortable with
+- Accessibility needs — low vision, one-handed use, language/literacy constraints
 
 ---
 
@@ -161,20 +178,40 @@ On `stop` or `done` → print:
 ```
 Stop.
 
-Build `UX_CONTEXT` as Q/A pairs.
-
 ---
 
 ### 12. UX — Write UX doc
 
-Dispatch subagent `agent-team:ux-designer`:
-```
-PRD_PATH: <PRD_PATH>
-OUTPUT_PATH: <UX_PATH>
-CONTEXT: <UX_CONTEXT>
+Write the UX doc to `UX_PATH` from the PRD and the answers, using this structure:
+
+```markdown
+# <App Title> — UX Design
+
+## Platform & Device
+<where it runs, screen context, primary device and expected screen size>
+
+## User Flow
+### <Flow Name>
+1. User sees...
+2. User taps / clicks...
+3. System shows...
+
+(one section per major flow — derive from PRD Must Have features)
+
+## Screen Descriptions
+### <Screen Name>
+- **Purpose:** <what this screen is for>
+- **Key elements:** <what the user sees>
+- **User actions available:** <what the user can do>
+
+(one section per distinct screen)
+
+## Edge Case Handling
+### <Scenario name>
+<what the user sees — empty state, error message, loading indicator>
 ```
 
-On `FAIL:` — print reason and stop. On `UX_WRITTEN:` → print `[product-design] ✓ UX doc written to <path>`.
+Print `[product-design] ✓ UX doc written to <path>`.
 
 ---
 
@@ -227,21 +264,11 @@ Accept, reject, or different approach?
 
 On `stop` or `done` — skip remaining and proceed to step 16.
 
-Build `UX_REVIEW_CONTEXT` as: Finding / Decision / Change entries.
-
 ---
 
 ### 16. Apply confirmed UX changes
 
-If any CONFIRM items accepted or given alternatives, dispatch subagent `agent-team:ux-designer`:
-```
-PRD_PATH: <PRD_PATH>
-OUTPUT_PATH: <UX_PATH>
-CONTEXT: <UX_CONTEXT>
-REVIEW_CONTEXT: <UX_REVIEW_CONTEXT>
-```
-
-On `FAIL:` → print reason and stop. On `UX_WRITTEN:` → print `[product-design] ✓ UX doc updated to <path>`.
+Edit `UX_PATH` for each finding the user accepted or gave an alternative for. Skip rejected ones. Do not touch unrelated sections. If anything changed, print `[product-design] ✓ UX doc updated to <path>`.
 
 ---
 
