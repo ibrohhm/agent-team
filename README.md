@@ -26,9 +26,12 @@ Names start with their group. Type `/agent-team:` in Claude Code to see them all
 | `code-endpoint-diagram` | PlantUML sequence diagram for one endpoint |
 | `code-remove-dead-go` | Proves Go code is unused, then removes it |
 | `code-review-side-effects` | Reviews changes that create resources in another service |
+| `code-test-score` | Scores a Go repo's unit tests from 0 to 100 in the terminal, with what to fix first |
 | `code-wiremock-setup` | WireMock stubs to run a service locally with mocked upstreams |
 | **write** | |
 | `write-ste` | Rewrites text in Simplified Technical English |
+| **learn** | |
+| `learn-topic` | Teaches a new topic: core concepts, how they connect, quiz, small task |
 | **no group** | |
 | `bro` | Restates the last message in plain language |
 | `memory` | Saves and recalls project facts |

@@ -17,8 +17,9 @@ Format: `<group>-<name>`, lowercase kebab-case. The group comes first so related
 | `dev-` | Taking work from ticket to PR to production |
 | `jira-` | Creating and clarifying Jira tickets |
 | `product-` | Planning, designing and publishing a product |
-| `code-` | Working on existing code: diagram, review, clean up, mock |
+| `code-` | Working on existing code: diagram, review, clean up, mock, score |
 | `write-` | Rewriting text |
+| `learn-` | Learning something new |
 
 - Keep `<name>` to 1-3 short words that say what it does: `dev-ticket`, not `dev-ticket-to-pull-request-flow`.
 - No group only for one-of-a-kind skills: `bro`, `memory`. Do not add more without asking.

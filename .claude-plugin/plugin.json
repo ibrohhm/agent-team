@@ -1,6 +1,6 @@
 {
   "name": "agent-team",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "General-purpose skills and agents: take a ticket to a PR, clarify Jira tickets, design a product, review and clean up code, and remember project facts.",
   "author": {
     "name": "ibrohim syarif"
