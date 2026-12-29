@@ -95,6 +95,14 @@ did we decide anything about ledger posting
 
 Facts are filed by subject: `services/<repo-name>/` for anything one service, app or repo owns, plus `flows/`, `rules/`, and `global/`. A new fact that contradicts a stored one replaces it and leaves a `**Superseded:**` line behind.
 
+### Save on session close
+
+A `SessionEnd` hook (`hooks/save-memory.sh`) checks every interactive session when it closes. It starts a background `claude -p` run that resumes a copy of the session and saves its durable facts with the `memory` skill. If nothing qualifies, it saves nothing.
+
+- Uses tokens on every close. The run uses sonnet and re-reads the whole session.
+- Results go to `~/.claude/save-memory.log`.
+- Skipped for one-shot `claude -p` runs, and when `~/agent-memory` does not exist.
+
 ## Recommended workflow
 
 ```
@@ -227,3 +235,4 @@ git clone https://github.com/ibrohhm/agent-team
 - Any Jira tool, e.g. Atlassian MCP (for `/jira-clarify` and `/dev-ship ABC-123`)
 - The repo's own toolchain (for tester agent)
 - Node.js with `npx` (for the `agent-memory` MCP server)
+- `jq` (for the session-close memory hook)
