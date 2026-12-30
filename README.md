@@ -13,6 +13,7 @@ Names start with their group. Type `/agent-team:` in Claude Code to see them all
 | `dev-ticket` | Together with you: ticket → confirmed plan → code → PR |
 | `dev-commit` | Rules for branch names, commit messages and PR descriptions |
 | `dev-prod-risk` | Worst-case risks and a checklist before a production activity |
+| `dev-incident-report` | Writes up a production incident: impact, timeline, root cause, diagram, action items |
 | **jira** | |
 | `jira-clarify` | Asks scope questions, then writes the implementation detail |
 | `jira-create-task` | Creates a task or rewrites its description |
